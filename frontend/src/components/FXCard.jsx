@@ -1,48 +1,105 @@
-import { LineChart, Line, ResponsiveContainer, Tooltip } from 'recharts'
+import { useMarketData } from '../hooks/useMarketData'
+import {
+  LineChart,
+  Line,
+  ReferenceLine,
+  YAxis,
+  Tooltip,
+  ResponsiveContainer,
+} from 'recharts'
 
-export default function FXCard({ pair, currency, fxData, historyData }) {
-  if (fxData.loading) return <div className="card loading">Loading {pair}…</div>
-  if (fxData.error)   return <div className="card error">Error: {fxData.error}</div>
+const HISTORY_SLUGS = {
+  'GBP/USD': 'GBP-USD',
+  'EUR/USD': 'EUR-USD',
+  'USD/JPY': 'USD-JPY',
+}
 
-  const rate = fxData.data?.rates?.[currency]
-  if (!rate) return <div className="card error">No data for {pair}</div>
+function Sparkline({ pair, currentRate }) {
+  const slug = HISTORY_SLUGS[pair]
+  const { data } = useMarketData(`/api/fx/history/${slug}`)
 
-  const sparkData = historyData?.data?.rates
-    ? Object.entries(historyData.data.rates).map(([d, vals]) => ({
-        date: d,
-        rate: vals[currency] ?? vals[Object.keys(vals)[0]],
-      }))
-    : []
+  if (!data?.history || data.history.length === 0) {
+    return <div style={{ height: 64 }} />
+  }
 
-  const avg =
-    sparkData.length > 0
-      ? sparkData.reduce((s, d) => s + d.rate, 0) / sparkData.length
-      : null
-
-  const badge =
-    avg != null
-      ? rate > avg * 1.005
-        ? { label: 'Above Avg', cls: 'badge-up' }
-        : rate < avg * 0.995
-        ? { label: 'Below Avg', cls: 'badge-down' }
-        : { label: 'Near Avg', cls: 'badge-neutral' }
-      : null
+  const rates = data.history.map(d => d.rate)
+  const avg = rates.reduce((a, b) => a + b, 0) / rates.length
+  const min = Math.min(...rates)
+  const max = Math.max(...rates)
+  const buffer = (max - min) * 0.2 || 0.001
+  const domain = [min - buffer, max + buffer]
+  const decimals = pair === 'USD/JPY' ? 2 : 4
+  const pctFromAvg = ((currentRate - avg) / avg) * 100
 
   return (
-    <div className="card fx-card">
-      <div className="card-header">
-        <span className="card-title">{pair}</span>
-        {badge && <span className={`badge ${badge.cls}`}>{badge.label}</span>}
+    <div>
+      <div style={{
+        display: 'flex',
+        justifyContent: 'space-between',
+        fontSize: '0.72rem',
+        color: '#94a3b8',
+        marginBottom: '0.2rem',
+        marginTop: '0.5rem',
+      }}>
+        <span>90d avg: {avg.toFixed(decimals)}</span>
+        <span style={{ color: pctFromAvg >= 0 ? '#16a34a' : '#dc2626', fontWeight: 500 }}>
+          {pctFromAvg >= 0 ? '+' : ''}{pctFromAvg.toFixed(2)}% vs avg
+        </span>
       </div>
-      <div className="card-rate">{rate.toFixed(4)}</div>
-      {sparkData.length > 0 && (
-        <ResponsiveContainer width="100%" height={60}>
-          <LineChart data={sparkData}>
-            <Line type="monotone" dataKey="rate" dot={false} stroke="#4f8ef7" strokeWidth={1.5} />
-            <Tooltip formatter={v => v.toFixed(4)} labelFormatter={() => ''} />
-          </LineChart>
-        </ResponsiveContainer>
-      )}
+      <ResponsiveContainer width="100%" height={64}>
+        <LineChart data={data.history} margin={{ top: 4, right: 4, left: 0, bottom: 4 }}>
+          <YAxis domain={domain} hide />
+          <ReferenceLine
+            y={avg}
+            stroke="#94a3b8"
+            strokeDasharray="3 3"
+            strokeWidth={1}
+          />
+          <Line
+            type="monotone"
+            dataKey="rate"
+            stroke="#6366f1"
+            dot={false}
+            strokeWidth={1.5}
+          />
+          <Tooltip
+            formatter={(v) => [v.toFixed(decimals), pair]}
+            labelFormatter={(l) => l}
+            contentStyle={{ fontSize: 11 }}
+          />
+        </LineChart>
+      </ResponsiveContainer>
     </div>
+  )
+}
+
+function PairCard({ pair, rate, date }) {
+  const decimals = pair === 'USD/JPY' ? 2 : 4
+  return (
+    <div className="card" style={{ minWidth: 200 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+        <span className="card-title">{pair}</span>
+        <span className="card-subtitle">{date}</span>
+      </div>
+      <div style={{ fontSize: '1.6rem', fontWeight: 700, fontVariantNumeric: 'tabular-nums', margin: '0.25rem 0' }}>
+        {rate?.toFixed(decimals)}
+      </div>
+      <Sparkline pair={pair} currentRate={rate} />
+    </div>
+  )
+}
+
+export default function FXCard() {
+  const { data, loading, error } = useMarketData('/api/fx/rates', 300_000)
+
+  if (loading) return <div className="card"><p className="muted">Loading FX rates…</p></div>
+  if (error)   return <div className="card"><p className="error">Error: {error}</p></div>
+
+  return (
+    <>
+      {data.map(({ pair, rate, date }) => (
+        <PairCard key={pair} pair={pair} rate={rate} date={date} />
+      ))}
+    </>
   )
 }

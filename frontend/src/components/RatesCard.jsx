@@ -1,6 +1,9 @@
 const ROWS = [
-  { label: '30yr Mortgage', key: 'mortgage_30yr' },
+  { label: '2yr Treasury',  key: 'treasury_2yr'  },
+  { label: '5yr Treasury',  key: 'treasury_5yr'  },
   { label: '10yr Treasury', key: 'treasury_10yr' },
+  { label: '30yr Treasury', key: 'treasury_30yr' },
+  { label: '30yr Mortgage', key: 'mortgage_30yr' },
   { label: '10yr UK Gilt',  key: 'uk_gilt_10yr'  },
 ]
 

@@ -4,7 +4,8 @@ export default function MarketCard({ label, indexKey, data }) {
 
   const index = data.data?.[indexKey]
   if (!index)        return <div className="card error">No data for {label}</div>
-  if (index.error)   return <div className="card error">{label}: {index.error}</div>
+  if (index.unavailable) return <div className="card loading">{label}: unavailable</div>
+  if (index.error)       return <div className="card error">{label}: {index.error}</div>
 
   const up = index.change_pct >= 0
 

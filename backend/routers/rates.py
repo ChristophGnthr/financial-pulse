@@ -13,7 +13,10 @@ FRED_BASE = "https://api.stlouisfed.org/fred/series/observations"
 
 SERIES = {
     "mortgage_30yr": "MORTGAGE30US",
+    "treasury_2yr":  "DGS2",
+    "treasury_5yr":  "DGS5",
     "treasury_10yr": "DGS10",
+    "treasury_30yr": "DGS30",
     "uk_gilt_10yr":  "IRLTLT01GBM156N",
 }
 
@@ -67,18 +70,3 @@ async def get_interest_rates():
     set_cached("rates_interest", result)
     return result
 
-@router.get("/debug")
-async def debug_fred():
-    api_key = os.getenv("FRED_API_KEY")
-    async with httpx.AsyncClient(follow_redirects=True) as client:
-        resp = await client.get(
-            FRED_BASE,
-            params={
-                "series_id": "MORTGAGE30US",
-                "api_key": api_key,
-                "sort_order": "desc",
-                "limit": 5,
-                "file_type": "json",
-            },
-        )
-    return {"status": resp.status_code, "body": resp.json()}
